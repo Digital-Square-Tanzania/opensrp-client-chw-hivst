@@ -2,6 +2,8 @@ package org.smartregister.chw.hivst.fragment;
 
 import android.database.Cursor;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.LinearLayout;
 
 import com.vijay.jsonwizard.utils.FormUtils;
@@ -28,6 +30,7 @@ import java.util.Set;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.Toolbar;
+import androidx.fragment.app.FragmentActivity;
 import timber.log.Timber;
 
 import static org.smartregister.util.JsonFormUtils.ENTITY_ID;
@@ -35,6 +38,9 @@ import static org.smartregister.util.JsonFormUtils.generateRandomUUIDString;
 
 public class BaseHivstMobilizationRegisterFragment extends BaseHivstRegisterFragment {
 
+    private static final long ADAPTER_REFRESH_DELAY_MILLIS = 1000L;
+    private final Handler adapterRefreshHandler = new Handler(Looper.getMainLooper());
+    private final Runnable refreshAdapter = this::setUpAdapter;
     protected Toolbar toolbar;
     protected LinearLayout emptyViewLayout;
     private HivstMobilizationRegisterAdapter adapter;
@@ -50,9 +56,13 @@ public class BaseHivstMobilizationRegisterFragment extends BaseHivstRegisterFrag
     }
 
     protected void setUpAdapter() {
+        FragmentActivity activity = getActivity();
+        if (activity == null || clientsView == null) {
+            return;
+        }
         List<HivstMobilizationModel> hivstMobilizationModels = HivstMobilizationDao.getMobilizationSessions();
         if (hivstMobilizationModels != null && !hivstMobilizationModels.isEmpty()) {
-            adapter = new HivstMobilizationRegisterAdapter(hivstMobilizationModels, requireActivity());
+            adapter = new HivstMobilizationRegisterAdapter(hivstMobilizationModels, activity);
             clientsView.setAdapter(adapter);
             showEmptyState();
         }
@@ -145,7 +155,14 @@ public class BaseHivstMobilizationRegisterFragment extends BaseHivstRegisterFrag
         toolbar.setContentInsetsRelative(0, 0);
         toolbar.setContentInsetStartWithNavigation(0);
 
-        new android.os.Handler().postDelayed(this::setUpAdapter, 1000);
+        adapterRefreshHandler.removeCallbacks(refreshAdapter);
+        adapterRefreshHandler.postDelayed(refreshAdapter, ADAPTER_REFRESH_DELAY_MILLIS);
+    }
+
+    @Override
+    public void onDestroyView() {
+        adapterRefreshHandler.removeCallbacks(refreshAdapter);
+        super.onDestroyView();
     }
 
     @Override
